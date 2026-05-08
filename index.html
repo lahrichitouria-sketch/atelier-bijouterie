@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atelier — Suivi or & façon</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --border: rgba(0,0,0,0.1);
+      --border-strong: rgba(0,0,0,0.2);
+      --text: #1a1a1a;
+      --text-muted: #666;
+      --text-faint: #999;
+      --amber-bg: #FAEEDA; --amber-text: #633806; --amber-border: #EF9F27;
+      --teal-bg: #E1F5EE; --teal-text: #085041; --teal-border: #1D9E75;
+      --red-bg: #FCEBEB; --red-text: #A32D2D;
+      --green-bg: #EAF3DE; --green-text: #27500A;
+      --blue-bg: #E6F1FB; --blue-text: #0C447C;
+      --radius: 10px; --radius-sm: 6px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+    /* LOGIN */
+    #login-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .login-box { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); padding: 2.5rem 2rem; width: 320px; text-align:center; }
+    .login-box h1 { font-size: 18px; font-weight: 600; margin-bottom: 0.25rem; }
+    .login-box p { color: var(--text-muted); font-size: 13px; margin-bottom: 1.5rem; }
+    .login-box input { width:100%; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 14px; margin-bottom: 10px; }
+    .login-box input:focus { outline: none; border-color: #378ADD; }
+    .login-error { color: var(--red-text); font-size: 13px; margin-bottom: 8px; display:none; }
+
+    /* APP */
+    #app { display:none; }
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 1.5rem; display:flex; align-items:center; gap: 2rem; position: sticky; top:0; z-index:10; }
+    .topbar-brand { font-weight: 600; font-size: 15px; padding: 1rem 0; white-space: nowrap; }
+    .topbar-brand span { color: var(--text-muted); font-weight: 400; }
+    .tabs { display:flex; gap:0; flex:1; }
+    .tab { padding: 1rem 1.25rem; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--text); border-bottom-color: var(--text); }
+    .topbar-logout { font-size: 12px; color: var(--text-faint); cursor:pointer; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); white-space: nowrap; }
+    .topbar-logout:hover { background: var(--bg); }
+
+    .main { max-width: 980px; margin: 0 auto; padding: 1.5rem; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* CARDS */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+    .card-title { font-size: 14px; font-weight: 600; margin-bottom: 1rem; }
+
+    /* METRICS */
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 10px; margin-bottom: 1.25rem; }
+    .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+    .metric-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .metric-value { font-size: 20px; font-weight: 600; }
+    .metric-value.green { color: #1D9E75; }
+    .metric-value.red { color: #E24B4A; }
+    .metric-value.amber { color: #BA7517; }
+    .metric-value.blue { color: #185FA5; }
+
+    /* FORMS */
+    .form-row { display: grid; gap: 10px; margin-bottom: 10px; }
+    .form-row.c2 { grid-template-columns: 1fr 1fr; }
+    .form-row.c3 { grid-template-columns: 1fr 1fr 1fr; }
+    .form-row.c4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    input, select { width: 100%; padding: 8px 10px; font-size: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-family: inherit; }
+    input:focus, select:focus { outline: none; border-color: #378ADD; box-shadow: 0 0 0 3px rgba(55,138,221,0.1); }
+    input[readonly] { background: var(--bg); color: var(--text-muted); }
+
+    /* BUTTONS */
+    .btn { padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-family: inherit; transition: background 0.1s; }
+    .btn:hover { background: var(--bg); }
+    .btn.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+    .btn.primary:hover { opacity: 0.85; }
+    .btn.sm { font-size: 12px; padding: 4px 10px; }
+    .btn.danger { color: #A32D2D; border-color: rgba(163,45,45,0.3); }
+    .btn.danger:hover { background: var(--red-bg); }
+
+    /* DIVIDER */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+
+    /* CALC BOXES */
+    .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .calc-box { border-radius: var(--radius-sm); padding: 12px; margin-top: 8px; }
+    .calc-box.or { background: var(--amber-bg); }
+    .calc-box.facon { background: var(--teal-bg); }
+    .calc-box-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .calc-box.or .calc-box-title { color: var(--amber-text); }
+    .calc-box.facon .calc-box-title { color: var(--teal-text); }
+    .calc-row { display:flex; justify-content:space-between; font-size: 13px; padding: 2px 0; }
+    .calc-box.or .calc-row { color: var(--amber-text); }
+    .calc-box.facon .calc-row { color: var(--teal-text); }
+    .calc-row.total { font-size: 14px; font-weight: 600; border-top: 1px solid rgba(0,0,0,0.1); margin-top: 5px; padding-top: 5px; }
+    .section-sub { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .section-sub.or { color: var(--amber-text); }
+    .section-sub.facon { color: var(--teal-text); }
+
+    /* ORDER CARDS */
+    .order-item { padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .order-item:last-child { border-bottom: none; }
+    .order-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .order-name { font-weight: 600; font-size: 14px; }
+    .order-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .order-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .solde-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .solde-box { border-radius: var(--radius-sm); padding: 10px 12px; }
+    .solde-box.or { background: var(--amber-bg); }
+    .solde-box.facon { background: var(--teal-bg); }
+    .solde-box-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .solde-box.or .solde-box-title { color: var(--amber-text); }
+    .solde-box.facon .solde-box-title { color: var(--teal-text); }
+    .solde-row { display:flex; justify-content:space-between; font-size: 12px; padding: 2px 0; }
+    .solde-box.or .solde-row { color: var(--amber-text); }
+    .solde-box.facon .solde-row { color: var(--teal-text); }
+    .solde-row.total { font-size: 13px; font-weight: 600; border-top: 1px solid rgba(0,0,0,0.1); margin-top: 4px; padding-top: 4px; }
+    .solde-row.ok { color: #1D9E75 !important; }
+    .solde-row.due { color: #E24B4A !important; }
+    .hist-item { font-size: 12px; color: var(--amber-text); display:flex; justify-content:space-between; padding: 2px 0; }
+    .hist-item.facon { color: var(--teal-text); }
+    .hist-sep { border-top: 1px solid rgba(0,0,0,0.08); margin-top: 6px; padding-top: 6px; }
+
+    /* BADGES */
+    .badge { display:inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+    .badge-paid { background: var(--green-bg); color: var(--green-text); }
+    .badge-partial { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-unpaid { background: var(--red-bg); color: var(--red-text); }
+
+    /* FILTER BAR */
+    .filter-bar { display:flex; gap:8px; margin-bottom: 1rem; flex-wrap:wrap; }
+    .filter-bar input, .filter-bar select { width:auto; flex:1; min-width:130px; }
+
+    /* LOADING / EMPTY */
+    .empty { text-align:center; color: var(--text-muted); padding: 2.5rem; font-size: 14px; }
+    .loading { text-align:center; color: var(--text-faint); padding: 1.5rem; font-size: 13px; }
+
+    /* MODAL */
+    .modal-overlay { position:fixed; inset:0; background: rgba(0,0,0,0.4); display:flex; align-items:center; justify-content:center; z-index:100; }
+    .modal-overlay.hidden { display:none; }
+    .modal { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; width: 360px; max-width: 95vw; border: 1px solid var(--border); }
+    .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 1rem; }
+    .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top: 1rem; }
+
+    /* RESPONSIVE */
+    @media (max-width: 600px) {
+      .form-row.c2, .form-row.c3, .form-row.c4, .two-cols, .solde-cols { grid-template-columns: 1fr; }
+      .topbar { gap: 0.75rem; padding: 0 1rem; overflow-x: auto; }
+      .tab { padding: 0.875rem 0.875rem; font-size: 12px; }
+      .main { padding: 1rem; }
+    }
+
+    /* TOAST */
+    #toast { position:fixed; bottom:1.5rem; right:1.5rem; background:#1a1a1a; color:#fff; padding: 10px 16px; border-radius: var(--radius-sm); font-size: 13px; opacity:0; transition: opacity 0.2s; pointer-events:none; z-index:200; }
+    #toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>Atelier bijouterie</h1>
+    <p>Connexion équipe</p>
+    <div id="login-error" class="login-error">Mot de passe incorrect.</div>
+    <input type="password" id="login-password" placeholder="Mot de passe" onkeydown="if(event.key==='Enter')login()">
+    <button class="btn primary" style="width:100%;margin-top:4px" onclick="login()">Entrer</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-brand">Atelier <span>bijouterie</span></div>
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('dashboard',event)">Tableau de bord</button>
+      <button class="tab" onclick="showTab('new-order',event)">Nouvelle commande</button>
+      <button class="tab" onclick="showTab('orders',event)">Commandes</button>
+      <button class="tab" onclick="showTab('jewelers',event)">Bijoutiers</button>
+    </div>
+    <div class="topbar-logout" onclick="logout()">Déconnexion</div>
+  </div>
+
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div id="tab-dashboard" class="section active">
+      <div id="metrics-grid" class="metrics"></div>
+      <div class="card">
+        <div class="card-title">Commandes récentes</div>
+        <div id="recent-orders"><div class="loading">Chargement...</div></div>
+      </div>
+    </div>
+
+    <!-- NEW ORDER -->
+    <div id="tab-new-order" class="section">
+      <div class="card">
+        <div class="card-title">Nouvelle commande</div>
+        <div class="form-row c2">
+          <div class="form-group">
+            <label>Bijoutier</label>
+            <select id="order-jeweler"><option value="">— Sélectionner —</option></select>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <input type="text" id="order-desc" placeholder="Ex: Bague, collier, bracelet...">
+          </div>
+        </div>
+
+        <hr class="divider">
+        <div class="two-cols">
+          <!-- OR -->
+          <div>
+            <div class="section-sub or">Or</div>
+            <div class="form-row c2">
+              <div class="form-group">
+                <label>Grammes fournis</label>
+                <input type="number" id="or-fourni" min="0" step="0.01" placeholder="0.00" oninput="calcOrder()">
+              </div>
+              <div class="form-group">
+                <label>Grammes utilisés</label>
+                <input type="number" id="or-utilise" min="0" step="0.01" placeholder="0.00" oninput="calcOrder()">
+              </div>
+            </div>
+            <div class="calc-box or">
+              <div class="calc-box-title">Bilan or</div>
+              <div class="calc-row"><span>Fourni</span><span id="c-or-fourni">0.00 g</span></div>
+              <div class="calc-row"><span>Utilisé</span><span id="c-or-utilise">0.00 g</span></div>
+              <div class="calc-row total"><span id="c-or-label">Reste à rendre</span><span id="c-or-solde">0.00 g</span></div>
+            </div>
+          </div>
+          <!-- FAÇON -->
+          <div>
+            <div class="section-sub facon">Façon & sertissage</div>
+            <div class="form-row c2">
+              <div class="form-group">
+                <label>Poids travaillé (g)</label>
+                <input type="number" id="facon-grams" min="0" step="0.01" placeholder="0.00" oninput="calcOrder()">
+              </div>
+              <div class="form-group">
+                <label>Façon/g (DH)</label>
+                <input type="number" id="facon-rate" value="180" min="0" oninput="calcOrder()">
+              </div>
+            </div>
+            <div class="form-row c2">
+              <div class="form-group">
+                <label>Nb pierres</label>
+                <input type="number" id="nb-stones" min="0" value="0" oninput="calcOrder()">
+              </div>
+              <div class="form-group">
+                <label>Sertissage/pierre (DH)</label>
+                <input type="number" id="sert-rate" value="6" min="0" oninput="calcOrder()">
+              </div>
+            </div>
+            <div class="calc-box facon">
+              <div class="calc-box-title">Bilan façon</div>
+              <div class="calc-row"><span>Façon</span><span id="c-facon">0.00 DH</span></div>
+              <div class="calc-row"><span>Sertissage</span><span id="c-sert">0.00 DH</span></div>
+              <div class="calc-row total"><span>Total à encaisser</span><span id="c-facon-total">0.00 DH</span></div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider">
+        <div class="form-row c3">
+          <div class="form-group">
+            <label>Avance façon initiale (DH)</label>
+            <input type="number" id="avance-facon" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="order-date">
+          </div>
+          <div class="form-group">
+            <label>Notes</label>
+            <input type="text" id="order-notes" placeholder="Optionnel">
+          </div>
+        </div>
+        <div style="margin-top:1rem; display:flex; gap:8px; align-items:center">
+          <button class="btn primary" onclick="saveOrder()" id="btn-save-order">Enregistrer la commande</button>
+          <span id="save-status" style="font-size:13px;color:var(--text-muted)"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div id="tab-orders" class="section">
+      <div class="filter-bar">
+        <input type="text" id="filter-search" placeholder="Rechercher..." oninput="renderOrders()">
+        <select id="filter-jeweler" onchange="renderOrders()"><option value="">Tous les bijoutiers</option></select>
+        <select id="filter-status" onchange="renderOrders()">
+          <option value="">Tous les statuts</option>
+          <option value="paid">Façon soldée</option>
+          <option value="partial">Paiement partiel</option>
+          <option value="unpaid">Non payée</option>
+        </select>
+      </div>
+      <div class="card" id="orders-list"><div class="loading">Chargement...</div></div>
+    </div>
+
+    <!-- JEWELERS -->
+    <div id="tab-jewelers" class="section">
+      <div class="card" style="margin-bottom:1rem">
+        <div class="card-title">Ajouter un bijoutier</div>
+        <div class="form-row c2">
+          <div class="form-group"><label>Nom</label><input type="text" id="jeweler-name" placeholder="Nom du bijoutier"></div>
+          <div class="form-group"><label>Téléphone</label><input type="text" id="jeweler-phone" placeholder="0600 000 000"></div>
+        </div>
+        <button class="btn primary" onclick="saveJeweler()">Ajouter</button>
+      </div>
+      <div class="card"><div class="card-title">Bijoutiers enregistrés</div><div id="jewelers-list"><div class="loading">Chargement...</div></div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL Apport or -->
+<div class="modal-overlay hidden" id="modal-or">
+  <div class="modal">
+    <h3>Apport d'or</h3>
+    <div class="form-group" style="margin-bottom:10px">
+      <label>Grammes apportés</label>
+      <input type="number" id="modal-or-grams" min="0" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" id="modal-or-date">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modal-or')">Annuler</button>
+      <button class="btn primary" onclick="confirmApportOr()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL Paiement façon -->
+<div class="modal-overlay hidden" id="modal-facon">
+  <div class="modal">
+    <h3>Paiement façon</h3>
+    <div class="form-group" style="margin-bottom:10px">
+      <label>Montant (DH)</label>
+      <input type="number" id="modal-facon-val" min="0" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" id="modal-facon-date">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modal-facon')">Annuler</button>
+      <button class="btn primary" onclick="confirmPaiementFacon()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://hfgkglgtdxbnjxgmxzsp.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmZ2tnbGd0ZHhibmp4Z214enNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyNTk4MjEsImV4cCI6MjA5MzgzNTgyMX0.bmLCrKrLnyftbV5bH0cLj81zdbucUGcHJtZ6yzaDvjA';
+const APP_PASSWORD = 'Golding0325!!!';
+// ─────────────────────────────────────────────────────────────────────────────
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let jewelers = [];
+let orders = [];
+let currentOrderId = null;
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+function login() {
+  const pw = document.getElementById('login-password').value;
+  if(pw === APP_PASSWORD) {
+    sessionStorage.setItem('auth', '1');
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    init();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+function logout() {
+  sessionStorage.removeItem('auth');
+  location.reload();
+}
+if(sessionStorage.getItem('auth') === '1') {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+async function init() {
+  document.getElementById('order-date').value = today();
+  await loadJewelers();
+  await loadOrders();
+  renderDashboard();
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+async function loadJewelers() {
+  const { data } = await sb.from('jewelers').select('*').order('name');
+  jewelers = data || [];
+  populateJewelerSelects();
+}
+
+async function loadOrders() {
+  const { data } = await sb.from('orders').select('*').order('date', { ascending: false });
+  orders = data || [];
+}
+
+function populateJewelerSelects() {
+  const selects = ['order-jeweler','filter-jeweler'];
+  selects.forEach(id => {
+    const sel = document.getElementById(id);
+    if(!sel) return;
+    const cur = sel.value;
+    const isFilter = id === 'filter-jeweler';
+    sel.innerHTML = isFilter ? '<option value="">Tous les bijoutiers</option>' : '<option value="">— Sélectionner —</option>';
+    jewelers.forEach(j => sel.innerHTML += `<option value="${j.id}">${j.name}</option>`);
+    sel.value = cur;
+  });
+}
+
+// ── TAB NAV ───────────────────────────────────────────────────────────────────
+function showTab(tab, e) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  if(e) e.target.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+  if(tab==='dashboard') renderDashboard();
+  if(tab==='orders') { populateJewelerSelects(); renderOrders(); }
+  if(tab==='jewelers') renderJewelers();
+  if(tab==='new-order') { populateJewelerSelects(); calcOrder(); }
+}
+
+// ── CALC ──────────────────────────────────────────────────────────────────────
+function calcOrder() {
+  const orF = parseFloat(document.getElementById('or-fourni').value) || 0;
+  const orU = parseFloat(document.getElementById('or-utilise').value) || 0;
+  const orS = orF - orU;
+  document.getElementById('c-or-fourni').textContent = orF.toFixed(2) + ' g';
+  document.getElementById('c-or-utilise').textContent = orU.toFixed(2) + ' g';
+  document.getElementById('c-or-label').textContent = orS >= 0 ? 'Reste à rendre' : 'Manque à fournir';
+  document.getElementById('c-or-solde').textContent = Math.abs(orS).toFixed(2) + ' g';
+
+  const g = parseFloat(document.getElementById('facon-grams').value) || 0;
+  const fr = parseFloat(document.getElementById('facon-rate').value) || 180;
+  const ns = parseInt(document.getElementById('nb-stones').value) || 0;
+  const sr = parseFloat(document.getElementById('sert-rate').value) || 6;
+  document.getElementById('c-facon').textContent = (g*fr).toFixed(2) + ' DH';
+  document.getElementById('c-sert').textContent = (ns*sr).toFixed(2) + ' DH';
+  document.getElementById('c-facon-total').textContent = (g*fr+ns*sr).toFixed(2) + ' DH';
+}
+
+// ── SAVE ORDER ────────────────────────────────────────────────────────────────
+async function saveOrder() {
+  const jewelerId = document.getElementById('order-jeweler').value;
+  if(!jewelerId) { alert('Veuillez sélectionner un bijoutier.'); return; }
+  const faconGrams = parseFloat(document.getElementById('facon-grams').value) || 0;
+  const orUtilise = parseFloat(document.getElementById('or-utilise').value) || 0;
+  if(!faconGrams && !orUtilise) { alert('Veuillez saisir le poids travaillé.'); return; }
+
+  const orFourni = parseFloat(document.getElementById('or-fourni').value) || 0;
+  const faconRate = parseFloat(document.getElementById('facon-rate').value) || 180;
+  const nbStones = parseInt(document.getElementById('nb-stones').value) || 0;
+  const sertRate = parseFloat(document.getElementById('sert-rate').value) || 6;
+  const avanceFacon = parseFloat(document.getElementById('avance-facon').value) || 0;
+  const totalFacon = faconGrams * faconRate + nbStones * sertRate;
+  const date = document.getElementById('order-date').value || today();
+
+  const apportOr = orFourni > 0 ? [{ grams: orFourni, date }] : [];
+  const paiementsFacon = avanceFacon > 0 ? [{ valeur: avanceFacon, date, note: 'Avance initiale' }] : [];
+
+  const btn = document.getElementById('btn-save-order');
+  btn.disabled = true; btn.textContent = 'Enregistrement...';
+
+  const { error } = await sb.from('orders').insert([{
+    jeweler_id: jewelerId,
+    description: document.getElementById('order-desc').value.trim(),
+    date,
+    notes: document.getElementById('order-notes').value.trim(),
+    or_utilise: orUtilise,
+    apport_or: apportOr,
+    facon_grams: faconGrams,
+    facon_rate: faconRate,
+    nb_stones: nbStones,
+    sert_rate: sertRate,
+    total_facon: totalFacon,
+    paiements_facon: paiementsFacon
+  }]);
+
+  btn.disabled = false; btn.textContent = 'Enregistrer la commande';
+  if(error) { alert('Erreur: ' + error.message); return; }
+
+  ['order-desc','or-fourni','or-utilise','facon-grams','avance-facon','order-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('nb-stones').value = '0';
+  document.getElementById('facon-rate').value = '180';
+  document.getElementById('sert-rate').value = '6';
+  document.getElementById('order-jeweler').value = '';
+  calcOrder();
+  await loadOrders();
+  toast('Commande enregistrée !');
+}
+
+// ── SAVE JEWELER ──────────────────────────────────────────────────────────────
+async function saveJeweler() {
+  const name = document.getElementById('jeweler-name').value.trim();
+  if(!name) { alert('Veuillez saisir un nom.'); return; }
+  const { error } = await sb.from('jewelers').insert([{
+    name, phone: document.getElementById('jeweler-phone').value.trim()
+  }]);
+  if(error) { alert('Erreur: ' + error.message); return; }
+  document.getElementById('jeweler-name').value = '';
+  document.getElementById('jeweler-phone').value = '';
+  await loadJewelers();
+  renderJewelers();
+  toast('Bijoutier ajouté !');
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────────
+function openModal(id, orderId) {
+  currentOrderId = orderId;
+  document.getElementById('modal-or-date').value = today();
+  document.getElementById('modal-facon-date').value = today();
+  document.getElementById(id).classList.remove('hidden');
+}
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+async function confirmApportOr() {
+  const g = parseFloat(document.getElementById('modal-or-grams').value);
+  const date = document.getElementById('modal-or-date').value || today();
+  if(!g || g <= 0) { alert('Saisir un nombre de grammes valide.'); return; }
+  const order = orders.find(o => o.id === currentOrderId);
+  if(!order) return;
+  const newApports = [...(order.apport_or || []), { grams: g, date }];
+  const { error } = await sb.from('orders').update({ apport_or: newApports }).eq('id', currentOrderId);
+  if(error) { alert('Erreur: ' + error.message); return; }
+  closeModal('modal-or');
+  document.getElementById('modal-or-grams').value = '';
+  await loadOrders();
+  renderOrders(); renderDashboard();
+  toast('Apport or enregistré !');
+}
+
+async function confirmPaiementFacon() {
+  const v = parseFloat(document.getElementById('modal-facon-val').value);
+  const date = document.getElementById('modal-facon-date').value || today();
+  if(!v || v <= 0) { alert('Saisir un montant valide.'); return; }
+  const order = orders.find(o => o.id === currentOrderId);
+  if(!order) return;
+  const newPaiements = [...(order.paiements_facon || []), { valeur: v, date }];
+  const { error } = await sb.from('orders').update({ paiements_facon: newPaiements }).eq('id', currentOrderId);
+  if(error) { alert('Erreur: ' + error.message); return; }
+  closeModal('modal-facon');
+  document.getElementById('modal-facon-val').value = '';
+  await loadOrders();
+  renderOrders(); renderDashboard();
+  toast('Paiement enregistré !');
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getJeweler(id) { return jewelers.find(j => j.id === id) || { name: 'Inconnu' }; }
+
+function getOrBalance(o) {
+  const fourni = (o.apport_or || []).reduce((s,a) => s + a.grams, 0);
+  return { fourni, utilise: o.or_utilise, solde: fourni - o.or_utilise };
+}
+
+function getFaconBalance(o) {
+  const paye = (o.paiements_facon || []).reduce((s,p) => s + p.valeur, 0);
+  return { paye, reste: Math.max(0, o.total_facon - paye) };
+}
+
+function getFaconStatus(o) {
+  const { paye, reste } = getFaconBalance(o);
+  if(reste <= 0) return 'paid';
+  if(paye > 0) return 'partial';
+  return 'unpaid';
+}
+
+function statusBadge(s) {
+  if(s==='paid') return '<span class="badge badge-paid">Façon soldée</span>';
+  if(s==='partial') return '<span class="badge badge-partial">Partiel</span>';
+  return '<span class="badge badge-unpaid">Non payée</span>';
+}
+
+// ── RENDER HELPERS ────────────────────────────────────────────────────────────
+function orderHTML(o) {
+  const j = getJeweler(o.jeweler_id);
+  const or = getOrBalance(o);
+  const fa = getFaconBalance(o);
+  const st = getFaconStatus(o);
+  const orSoldeClass = or.solde >= 0 ? 'ok' : 'due';
+  const orSoldeLabel = or.solde >= 0 ? 'Reste à rendre' : 'Manque à fournir';
+  const faResteClass = fa.reste <= 0 ? 'ok' : 'due';
+
+  const orHist = (o.apport_or||[]).map(a =>
+    `<div class="hist-item"><span>Apport (${a.date})</span><span>+${a.grams.toFixed(2)} g</span></div>`).join('');
+  const faHist = (o.paiements_facon||[]).map(p =>
+    `<div class="hist-item facon"><span>${p.note||'Paiement'} (${p.date})</span><span>+${p.valeur.toFixed(0)} DH</span></div>`).join('');
+
+  return `<div class="order-item">
+    <div class="order-header">
+      <div>
+        <div class="order-name">${j.name} — ${o.description || 'Commande'}</div>
+        <div class="order-meta">${o.date} · ${o.facon_grams}g travaillé · ${o.nb_stones} pierre(s)${o.notes ? ' · '+o.notes : ''}</div>
+      </div>
+      <div class="order-actions">
+        ${statusBadge(st)}
+        <button class="btn sm" onclick="openModal('modal-or', '${o.id}')">+ Or</button>
+        <button class="btn sm" onclick="openModal('modal-facon', '${o.id}')">+ Façon DH</button>
+        <button class="btn sm danger" onclick="deleteOrder('${o.id}')">✕</button>
+      </div>
+    </div>
+    <div class="solde-cols">
+      <div class="solde-box or">
+        <div class="solde-box-title">Or</div>
+        <div class="solde-row"><span>Utilisé (fabrication)</span><span>${o.or_utilise.toFixed(2)} g</span></div>
+        <div class="solde-row"><span>Fourni par bijoutier</span><span>${or.fourni.toFixed(2)} g</span></div>
+        <div class="solde-row total ${orSoldeClass}"><span>${orSoldeLabel}</span><span>${Math.abs(or.solde).toFixed(2)} g</span></div>
+        ${orHist ? `<div class="hist-sep">${orHist}</div>` : ''}
+      </div>
+      <div class="solde-box facon">
+        <div class="solde-box-title">Façon & sertissage</div>
+        <div class="solde-row"><span>Façon (${o.facon_grams}g × ${o.facon_rate} DH)</span><span>${(o.facon_grams*o.facon_rate).toFixed(0)} DH</span></div>
+        <div class="solde-row"><span>Sertissage (${o.nb_stones} × ${o.sert_rate} DH)</span><span>${(o.nb_stones*o.sert_rate).toFixed(0)} DH</span></div>
+        <div class="solde-row total"><span>Total dû</span><span>${o.total_facon.toFixed(0)} DH</span></div>
+        <div class="solde-row"><span>Encaissé</span><span>${fa.paye.toFixed(0)} DH</span></div>
+        <div class="solde-row total ${faResteClass}"><span>Reste à encaisser</span><span>${fa.reste.toFixed(0)} DH</span></div>
+        ${faHist ? `<div class="hist-sep">${faHist}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── RENDER DASHBOARD ──────────────────────────────────────────────────────────
+function renderDashboard() {
+  const totalDu = orders.reduce((s,o) => s+o.total_facon, 0);
+  const totalPaye = orders.reduce((s,o) => s+getFaconBalance(o).paye, 0);
+  const totalOrU = orders.reduce((s,o) => s+o.or_utilise, 0);
+  const totalOrF = orders.reduce((s,o) => s+getOrBalance(o).fourni, 0);
+  const orSolde = totalOrF - totalOrU;
+
+  document.getElementById('metrics-grid').innerHTML = `
+    <div class="metric"><div class="metric-label">Façon totale due</div><div class="metric-value">${totalDu.toFixed(0)} DH</div></div>
+    <div class="metric"><div class="metric-label">Façon encaissée</div><div class="metric-value green">${totalPaye.toFixed(0)} DH</div></div>
+    <div class="metric"><div class="metric-label">Reste à encaisser</div><div class="metric-value red">${(totalDu-totalPaye).toFixed(0)} DH</div></div>
+    <div class="metric"><div class="metric-label">Or utilisé total</div><div class="metric-value amber">${totalOrU.toFixed(2)} g</div></div>
+    <div class="metric"><div class="metric-label">Or fourni total</div><div class="metric-value blue">${totalOrF.toFixed(2)} g</div></div>
+    <div class="metric"><div class="metric-label">Solde or global</div><div class="metric-value ${orSolde>=0?'green':'red'}">${orSolde>=0?'+':''}${orSolde.toFixed(2)} g</div></div>
+  `;
+
+  const recent = orders.slice(0,6);
+  document.getElementById('recent-orders').innerHTML = recent.length
+    ? recent.map(orderHTML).join('')
+    : '<div class="empty">Aucune commande enregistrée</div>';
+}
+
+// ── RENDER ORDERS ─────────────────────────────────────────────────────────────
+function renderOrders() {
+  populateJewelerSelects();
+  const search = (document.getElementById('filter-search')?.value||'').toLowerCase();
+  const jf = document.getElementById('filter-jeweler')?.value||'';
+  const sf = document.getElementById('filter-status')?.value||'';
+  const filtered = orders.filter(o => {
+    const j = getJeweler(o.jeweler_id);
+    return (!search || j.name.toLowerCase().includes(search) || (o.description||'').toLowerCase().includes(search))
+      && (!jf || o.jeweler_id === jf)
+      && (!sf || getFaconStatus(o) === sf);
+  });
+  const el = document.getElementById('orders-list');
+  el.innerHTML = filtered.length
+    ? filtered.map(orderHTML).join('')
+    : '<div class="empty">Aucune commande trouvée</div>';
+}
+
+// ── RENDER JEWELERS ───────────────────────────────────────────────────────────
+function renderJewelers() {
+  const el = document.getElementById('jewelers-list');
+  if(!jewelers.length) { el.innerHTML = '<div class="empty">Aucun bijoutier enregistré</div>'; return; }
+  el.innerHTML = jewelers.map(j => {
+    const jos = orders.filter(o => o.jeweler_id === j.id);
+    const totalDu = jos.reduce((s,o)=>s+o.total_facon,0);
+    const totalPaye = jos.reduce((s,o)=>s+getFaconBalance(o).paye,0);
+    const orF = jos.reduce((s,o)=>s+getOrBalance(o).fourni,0);
+    const orU = jos.reduce((s,o)=>s+o.or_utilise,0);
+    const orS = orF - orU;
+    return `<div class="order-item">
+      <div class="order-header">
+        <div>
+          <div class="order-name">${j.name}</div>
+          <div class="order-meta">${j.phone||'—'} · ${jos.length} commande(s)</div>
+        </div>
+        <button class="btn sm danger" onclick="deleteJeweler('${j.id}')">✕</button>
+      </div>
+      <div class="solde-cols">
+        <div class="solde-box or">
+          <div class="solde-box-title">Or</div>
+          <div class="solde-row"><span>Fourni</span><span>${orF.toFixed(2)} g</span></div>
+          <div class="solde-row"><span>Utilisé</span><span>${orU.toFixed(2)} g</span></div>
+          <div class="solde-row total ${orS>=0?'ok':'due'}"><span>${orS>=0?'Solde à rendre':'Manque'}</span><span>${Math.abs(orS).toFixed(2)} g</span></div>
+        </div>
+        <div class="solde-box facon">
+          <div class="solde-box-title">Façon & sertissage</div>
+          <div class="solde-row"><span>Total dû</span><span>${totalDu.toFixed(0)} DH</span></div>
+          <div class="solde-row"><span>Encaissé</span><span>${totalPaye.toFixed(0)} DH</span></div>
+          <div class="solde-row total ${totalDu-totalPaye<=0?'ok':'due'}"><span>Reste</span><span>${Math.max(0,totalDu-totalPaye).toFixed(0)} DH</span></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── DELETE ────────────────────────────────────────────────────────────────────
+async function deleteOrder(id) {
+  if(!confirm('Supprimer cette commande ?')) return;
+  await sb.from('orders').delete().eq('id', id);
+  await loadOrders();
+  renderOrders(); renderDashboard();
+  toast('Commande supprimée.');
+}
+async function deleteJeweler(id) {
+  if(orders.some(o => o.jeweler_id === id)) { alert('Ce bijoutier a des commandes. Supprimez-les d\'abord.'); return; }
+  if(!confirm('Supprimer ce bijoutier ?')) return;
+  await sb.from('jewelers').delete().eq('id', id);
+  await loadJewelers();
+  renderJewelers();
+  toast('Bijoutier supprimé.');
+}
+
+// ── AUTO-START ────────────────────────────────────────────────────────────────
+if(sessionStorage.getItem('auth') === '1') init();
+</script>
+</body>
+</html>
